@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail, UserPlus } from "lucide-react";
 import { ApiError } from "../../api/client";
-import { forgotPassword, login, resetPassword } from "../../api/wishlist";
+import { bootstrap, forgotPassword, login, resetPassword } from "../../api/wishlist";
 import { useAuth } from "../../context/useAuth";
 import { useToast } from "../useToast";
 
-type AuthMode = "login" | "forgot" | "reset";
+type AuthMode = "login" | "forgot" | "reset" | "bootstrap";
 
 export function AdminAuthPanel() {
   const { authenticate } = useAuth();
@@ -14,6 +14,7 @@ export function AdminAuthPanel() {
 
   const [mode, setMode] = useState<AuthMode>("login");
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -21,10 +22,12 @@ export function AdminAuthPanel() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const switchMode = (nextMode: AuthMode) => {
     setErrorMessage(null);
+    setFieldErrors({});
     if (nextMode !== "reset") {
       setInfoMessage(null);
     }
@@ -44,7 +47,12 @@ export function AdminAuthPanel() {
     setSubmitting(true);
     try {
       const response = await login(trimmedUser, password);
-      authenticate(response.token, response.expiresAt);
+      authenticate({
+        token: response.token,
+        expiresAt: response.expiresAt,
+        refreshToken: response.refreshToken ?? "",
+        refreshExpiresAt: response.refreshExpiresAt ?? "",
+      });
       setPassword("");
       showToast("Signed in to Wish Admin.", "success");
     } catch (err) {
@@ -53,6 +61,66 @@ export function AdminAuthPanel() {
       } else {
         setErrorMessage(
           err instanceof Error ? err.message : "Unable to sign in right now.",
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleBootstrap = async (event: FormEvent) => {
+    event.preventDefault();
+    setErrorMessage(null);
+    setFieldErrors({});
+
+    const trimmedUser = username.trim();
+    const trimmedEmail = email.trim();
+    const localErrors: Record<string, string> = {};
+
+    if (!trimmedUser || !/^[a-zA-Z0-9._-]+$/.test(trimmedUser)) {
+      localErrors.username = "Use letters, digits, dots, underscores, or hyphens.";
+    }
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      localErrors.email = "Enter a valid email address.";
+    }
+    if (password.length < 8) {
+      localErrors.password = "Password must be at least 8 characters.";
+    }
+
+    if (Object.keys(localErrors).length > 0) {
+      setFieldErrors(localErrors);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await bootstrap({
+        username: trimmedUser,
+        email: trimmedEmail,
+        password,
+      });
+      setPassword("");
+      setEmail("");
+      setInfoMessage("Admin account created. Sign in with your credentials.");
+      setMode("login");
+      showToast("Initial admin created.", "success");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const serverErrors = err.getFieldErrors();
+        const mapped: Record<string, string> = {};
+        for (const [key, messages] of Object.entries(serverErrors)) {
+          if (messages[0]) {
+            mapped[key] = messages[0];
+          }
+        }
+        if (Object.keys(mapped).length > 0) {
+          setFieldErrors(mapped);
+          return;
+        }
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage(
+          err instanceof Error ? err.message : "Unable to bootstrap admin.",
         );
       }
     } finally {
@@ -182,7 +250,7 @@ export function AdminAuthPanel() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="admin…"
-                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
                 />
               </div>
 
@@ -212,7 +280,7 @@ export function AdminAuthPanel() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full border border-neutral-300 bg-white py-2.5 pl-3 pr-10 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+                    className="w-full border border-neutral-300 bg-white py-2.5 pl-3 pr-10 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
                   />
                   <button
                     type="button"
@@ -235,6 +303,159 @@ export function AdminAuthPanel() {
                 className="w-full border border-neutral-950 bg-neutral-950 px-4 py-2.5 text-xs font-medium tracking-wider text-white uppercase transition-colors hover:bg-white hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2"
               >
                 {submitting ? "Signing in…" : "Sign In"}
+              </button>
+
+              <div className="border-t border-neutral-200 pt-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => switchMode("bootstrap")}
+                  className="text-xs text-neutral-500 underline underline-offset-4 transition-colors hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
+                >
+                  First-time setup? Create initial admin
+                </button>
+              </div>
+            </motion.form>
+          )}
+
+          {mode === "bootstrap" && (
+            <motion.form
+              key="bootstrap"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              onSubmit={handleBootstrap}
+              noValidate
+              className="space-y-5"
+            >
+              <button
+                type="button"
+                onClick={() => switchMode("login")}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-600 transition-colors hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Back to Sign In
+              </button>
+
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-2 font-mono text-[11px] tracking-widest text-neutral-500 uppercase">
+                  <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>One-Time Bootstrap</span>
+                </div>
+                <h1 className="text-2xl font-semibold tracking-tight text-neutral-950">
+                  Create initial admin
+                </h1>
+                <p className="text-sm text-neutral-600">
+                  Available only when no admin account exists yet.
+                </p>
+              </div>
+
+              {errorMessage && (
+                <p
+                  role="alert"
+                  className="border border-neutral-950 bg-neutral-950 px-3 py-2 text-xs text-white"
+                >
+                  {errorMessage}
+                </p>
+              )}
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="bootstrap-username"
+                  className="block text-xs font-medium tracking-wide text-neutral-800 uppercase"
+                >
+                  Username
+                </label>
+                <input
+                  id="bootstrap-username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  spellCheck={false}
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="admin…"
+                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
+                />
+                {fieldErrors.username && (
+                  <p className="text-xs font-medium text-neutral-950">
+                    {fieldErrors.username}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="bootstrap-email"
+                  className="block text-xs font-medium tracking-wide text-neutral-800 uppercase"
+                >
+                  Email
+                </label>
+                <input
+                  id="bootstrap-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  spellCheck={false}
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@example.com…"
+                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
+                />
+                {fieldErrors.email && (
+                  <p className="text-xs font-medium text-neutral-950">
+                    {fieldErrors.email}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="bootstrap-password"
+                  className="block text-xs font-medium tracking-wide text-neutral-800 uppercase"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="bootstrap-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Min 8 characters…"
+                    className="w-full border border-neutral-300 bg-white py-2.5 pl-3 pr-10 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-neutral-500 transition-colors hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {fieldErrors.password && (
+                  <p className="text-xs font-medium text-neutral-950">
+                    {fieldErrors.password}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full border border-neutral-950 bg-neutral-950 px-4 py-2.5 text-xs font-medium tracking-wider text-white uppercase transition-colors hover:bg-white hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2"
+              >
+                {submitting ? "Creating Admin…" : "Create Admin"}
               </button>
             </motion.form>
           )}
@@ -298,7 +519,7 @@ export function AdminAuthPanel() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="admin…"
-                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
                 />
               </div>
 
@@ -389,7 +610,7 @@ export function AdminAuthPanel() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="admin…"
-                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
                 />
               </div>
 
@@ -414,7 +635,7 @@ export function AdminAuthPanel() {
                     setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
                   }
                   placeholder="123456…"
-                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 font-mono text-sm tracking-[0.25em] text-neutral-950 placeholder:tracking-normal placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+                  className="w-full border border-neutral-300 bg-white px-3 py-2.5 font-mono text-base tracking-[0.25em] text-neutral-950 placeholder:text-sm placeholder:tracking-normal placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
                 />
               </div>
 
@@ -435,7 +656,7 @@ export function AdminAuthPanel() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full border border-neutral-300 bg-white py-2.5 pl-3 pr-10 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+                    className="w-full border border-neutral-300 bg-white py-2.5 pl-3 pr-10 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
                   />
                   <button
                     type="button"

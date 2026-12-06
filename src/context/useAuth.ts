@@ -1,10 +1,12 @@
 import { createContext, useContext } from "react";
+import type { AuthSession } from "../api/client";
 
 export interface AuthContextValue {
   isAuthenticated: boolean;
   expiresAt: string | null;
-  authenticate: (token: string, expiresAt: string) => void;
-  logout: () => void;
+  refreshExpiresAt: string | null;
+  authenticate: (session: AuthSession) => void;
+  logout: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

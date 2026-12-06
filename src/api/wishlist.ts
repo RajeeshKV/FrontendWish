@@ -1,5 +1,14 @@
 import { api } from "./client";
-import type { LoginResponse, Paged, Product, ProductInput } from "../types/wishlist";
+import type {
+  BootstrapRequest,
+  BootstrapResponse,
+  BulkImportResponse,
+  LoginResponse,
+  Paged,
+  Product,
+  ProductInput,
+  RefreshResponse,
+} from "../types/wishlist";
 
 function buildProductsQuery(page: number, size: number, code?: string): string {
   const params = new URLSearchParams({
@@ -33,10 +42,31 @@ export function adminListProducts(
   return api<Paged<Product>>(`/api/admin/products/?${query}`, { signal });
 }
 
+export function bootstrap(input: BootstrapRequest): Promise<BootstrapResponse> {
+  return api<BootstrapResponse>("/api/admin/bootstrap", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 export function login(username: string, password: string): Promise<LoginResponse> {
   return api<LoginResponse>("/api/admin/login", {
     method: "POST",
     body: JSON.stringify({ username, password }),
+  });
+}
+
+export function refresh(refreshToken: string): Promise<RefreshResponse> {
+  return api<RefreshResponse>("/api/admin/refresh", {
+    method: "POST",
+    body: JSON.stringify({ refreshToken }),
+  });
+}
+
+export function logout(refreshToken: string): Promise<void> {
+  return api<void>("/api/admin/logout", {
+    method: "POST",
+    body: JSON.stringify({ refreshToken }),
   });
 }
 
@@ -62,6 +92,13 @@ export function createProduct(input: ProductInput): Promise<Product> {
   return api<Product>("/api/admin/products/", {
     method: "POST",
     body: JSON.stringify(input),
+  });
+}
+
+export function importProducts(inputs: ProductInput[]): Promise<BulkImportResponse> {
+  return api<BulkImportResponse>("/api/admin/products/import", {
+    method: "POST",
+    body: JSON.stringify(inputs),
   });
 }
 

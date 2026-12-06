@@ -13,16 +13,19 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
   adminListProducts,
   createProduct,
   deleteProduct,
+  importProducts,
   updateProduct,
 } from "../api/wishlist";
 import { Link } from "react-router-dom";
 import { AdminAuthPanel } from "../components/admin/AdminAuthPanel";
+import { BulkImportModal } from "../components/admin/BulkImportModal";
 import { DeleteConfirmModal } from "../components/admin/DeleteConfirmModal";
 import { ProductFormModal } from "../components/admin/ProductFormModal";
 import { BrandMark } from "../components/BrandMark";
@@ -47,6 +50,7 @@ export function AdminPage() {
   const debouncedCode = useDebouncedValue(codeSearch.trim().toUpperCase(), 300);
 
   const [formModalOpen, setFormModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
 
@@ -112,6 +116,21 @@ export function AdminPage() {
     },
   });
 
+  const importMutation = useMutation({
+    mutationFn: (items: ProductInput[]) => importProducts(items),
+    onSuccess: async (result) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+      ]);
+      setImportModalOpen(false);
+      showToast(
+        `Imported ${result.count} ${result.count === 1 ? "product" : "products"}.`,
+        "success",
+      );
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteProduct(id),
     onSuccess: async () => {
@@ -148,8 +167,12 @@ export function AdminPage() {
     await deleteMutation.mutateAsync(product.id);
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleImportSubmit = async (items: ProductInput[]) => {
+    await importMutation.mutateAsync(items);
+  };
+
+  const handleLogout = async () => {
+    await logout();
     queryClient.removeQueries({ queryKey: ["admin-products"] });
     showToast("Signed out.");
   };
@@ -209,7 +232,15 @@ export function AdminPage() {
             </button>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => setImportModalOpen(true)}
+              className="inline-flex items-center gap-2 border border-neutral-950 bg-white px-4 py-2 text-xs font-medium tracking-wider text-neutral-950 uppercase transition-colors hover:bg-neutral-950 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2"
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              Import JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
               className="inline-flex items-center gap-2 border border-neutral-300 bg-white px-4 py-2 text-xs font-medium tracking-wider text-neutral-800 uppercase transition-colors hover:border-neutral-950 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -237,7 +268,7 @@ export function AdminPage() {
               value={codeSearch}
               onChange={(e) => setCodeSearch(e.target.value.toUpperCase())}
               placeholder="Filter by code (e.g. KURTI101)…"
-              className="w-full border border-neutral-300 bg-white py-2 pl-9 pr-9 font-mono text-xs tracking-wider text-neutral-950 placeholder:font-sans placeholder:tracking-normal placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+              className="w-full border border-neutral-300 bg-white py-2 pl-9 pr-9 font-mono text-base tracking-wider text-neutral-950 placeholder:font-sans placeholder:text-sm placeholder:tracking-normal placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-xs sm:placeholder:text-xs"
             />
             {codeSearch && (
               <button
@@ -456,6 +487,17 @@ export function AdminPage() {
           }
         }}
         onSubmit={handleSaveSubmit}
+      />
+
+      <BulkImportModal
+        open={importModalOpen}
+        isImporting={importMutation.isPending}
+        onClose={() => {
+          if (!importMutation.isPending) {
+            setImportModalOpen(false);
+          }
+        }}
+        onImport={handleImportSubmit}
       />
 
       <DeleteConfirmModal

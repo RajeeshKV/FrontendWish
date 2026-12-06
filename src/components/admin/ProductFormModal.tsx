@@ -192,7 +192,7 @@ function ModalFormContent({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Monochrome Linen Kurti Set…"
-            className="w-full border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+            className="w-full border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
           />
           {fieldErrors.name && (
             <p className="text-xs font-medium text-neutral-950">{fieldErrors.name}</p>
@@ -219,7 +219,7 @@ function ModalFormContent({
               setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))
             }
             placeholder="KURTI101…"
-            className="w-full border border-neutral-300 bg-white px-3 py-2 font-mono text-sm tracking-wider text-neutral-950 placeholder:font-sans placeholder:tracking-normal placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+            className="w-full border border-neutral-300 bg-white px-3 py-2 font-mono text-base tracking-wider text-neutral-950 placeholder:font-sans placeholder:text-sm placeholder:tracking-normal placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
           />
           <p className="text-[11px] text-neutral-500">
             Alphanumeric only, up to 32 characters. Automatically uppercased.
@@ -249,7 +249,7 @@ function ModalFormContent({
                 setPreviewError(false);
               }}
               placeholder="https://assets.myntassets.com/…"
-              className="min-w-0 flex-1 border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+              className="min-w-0 flex-1 border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
             />
             <div className="flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden border border-neutral-200 bg-neutral-100">
               {showPreviewImage ? (
@@ -289,7 +289,7 @@ function ModalFormContent({
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://www.myntra.com/…"
-            className="w-full border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20"
+            className="w-full border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-950 placeholder:text-sm placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950/20 sm:text-sm"
           />
           {fieldErrors.url && (
             <p className="text-xs font-medium text-neutral-950">{fieldErrors.url}</p>

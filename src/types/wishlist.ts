@@ -26,6 +26,30 @@ export interface ProductInput {
 export interface LoginResponse {
   token: string;
   expiresAt: string;
+  refreshToken: string;
+  refreshExpiresAt: string;
+}
+
+export interface RefreshResponse {
+  token: string;
+  expiresAt: string;
+  refreshToken: string;
+  refreshExpiresAt: string;
+}
+
+export interface BootstrapRequest {
+  username: string;
+  email: string;
+  password: string;
+}
+
+export interface BootstrapResponse {
+  id: string;
+}
+
+export interface BulkImportResponse {
+  count: number;
+  items: Product[];
 }
 
 export interface ValidationProblem {

@@ -8,38 +8,44 @@ import {
 import {
   clearAuth,
   getAuthSession,
+  getRefreshToken,
   setAuthSession,
-  subscribeUnauthorized,
+  subscribeAuthChange,
+  type AuthSession,
 } from "../api/client";
+import { logout as revokeRefreshToken } from "../api/wishlist";
 import { AuthContext, type AuthContextValue } from "./useAuth";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState(() => getAuthSession());
+  const [session, setSession] = useState<AuthSession | null>(() => getAuthSession());
 
-  const authenticate = useCallback((token: string, expiresAt: string) => {
-    setAuthSession(token, expiresAt);
-    setSession(getAuthSession());
+  const authenticate = useCallback((next: AuthSession) => {
+    setAuthSession(next);
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    const refreshToken = getRefreshToken();
     clearAuth();
-    setSession(null);
+    if (refreshToken) {
+      await revokeRefreshToken(refreshToken).catch(() => undefined);
+    }
   }, []);
 
   useEffect(() => {
-    return subscribeUnauthorized(() => {
-      setSession(null);
+    return subscribeAuthChange((nextSession) => {
+      setSession(nextSession);
     });
   }, []);
 
   useEffect(() => {
-    if (!session?.expiresAt) return;
-    const parsed = Date.parse(session.expiresAt);
+    const expiryIso = session?.refreshExpiresAt || session?.expiresAt;
+    if (!expiryIso) return;
+
+    const parsed = Date.parse(expiryIso);
     const msRemaining = Number.isNaN(parsed) ? 0 : Math.max(parsed - Date.now(), 0);
 
     const timer = window.setTimeout(() => {
       clearAuth();
-      setSession(null);
     }, Math.min(msRemaining, 2_147_483_647));
 
     return () => window.clearTimeout(timer);
@@ -47,8 +53,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      isAuthenticated: Boolean(session?.token),
+      isAuthenticated: Boolean(session),
       expiresAt: session?.expiresAt ?? null,
+      refreshExpiresAt: session?.refreshExpiresAt ?? null,
       authenticate,
       logout,
     }),
